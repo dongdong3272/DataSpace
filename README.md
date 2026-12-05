@@ -33,6 +33,35 @@
 
 ---
 
+> **Harbor parity fork (`harbor-parity` branch).** This branch is upstream
+> [`HKUSTDial/DataSpace@6491caa`](https://github.com/HKUSTDial/DataSpace/tree/6491caa4c70cc06cacb6103ba73cefb00746abfe)
+> plus one change used for the original-side runs of the
+> [Harbor DataSpace adapter](https://github.com/harbor-index/adapters/pull/22)
+> parity experiment. The model gateway serves the `deepseek-v4.1-flash` alias
+> from a dated snapshot and reports the snapshot name in responses, which the
+> Claude Code single-backbone audit rejected as a different model. The new
+> optional `experiment.model.accepted_response_models` list names such
+> snapshots; any other model is still rejected. Prompts, tools, runtime,
+> and the evaluator are unchanged.
+>
+> Reproduce the original side of the parity run (20-task subset listed in
+> the adapter's `parity_task_ids.txt`):
+>
+> ```bash
+> cd baseline
+> python3 -m venv .venv && .venv/bin/pip install -e .
+> ./scripts/build_harness_images.sh && ./scripts/install_harness_runtimes.sh
+> cp /path/to/adapters/src/dataspace/parity/harness_deepseek.yaml configs/
+> export PPAPI_API_KEY=...   # Harbor parity gateway key
+> .venv/bin/dataspace-baselines batch --harness claude-code \
+>   --input-root /path/to/parity-input --config configs/harness_deepseek.yaml \
+>   --run-root runs/claude-code/run_1
+> # config root holding only the 20 subset configs, so the denominator is 20
+> python3 ../evaluation/evaluate.py --prediction-root runs/claude-code/run_1/predictions \
+>   --gold-root /path/to/DataSpace-Benchmark/output \
+>   --config-root /path/to/parity-configs
+> ```
+
 DataSpace evaluates data agents on analytical questions over self-contained,
 task-local workspaces. A workspace may combine CSV, JSON, SQLite, Markdown,
 PDF, and video artifacts. The agent must discover and integrate the relevant

@@ -16,6 +16,7 @@ class ExperimentModelConfig:
     anthropic_base_url: str
     max_output_tokens: int = 32768
     context_window: int = 200000
+    accepted_response_models: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,12 @@ def load_harness_experiment_config(
     ):
         if not value:
             raise ValueError(f"experiment.model.{name} is required")
+    accepted_raw = model_raw.get("accepted_response_models", [])
+    if not isinstance(accepted_raw, list):
+        raise ValueError("experiment.model.accepted_response_models must be a list")
+    accepted_response_models = tuple(
+        str(item).strip() for item in accepted_raw if str(item).strip()
+    )
 
     model = ExperimentModelConfig(
         key=model_key,
@@ -94,6 +101,7 @@ def load_harness_experiment_config(
             model_raw.get("context_window", 200000),
             "experiment.model.context_window",
         ),
+        accepted_response_models=accepted_response_models,
     )
     if model.max_output_tokens >= model.context_window:
         raise ValueError(

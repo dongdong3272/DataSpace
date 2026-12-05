@@ -484,6 +484,41 @@ class HarnessAdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "claude-opus-4-8"):
                 validate_claude_backbone(run_root, "xiaomi/mimo-v2.5")
 
+    def test_claude_single_backbone_audit_accepts_configured_snapshot(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            run_root = Path(temporary)
+            events = [
+                {"type": "assistant", "message": {"model": "vendor/model-snap"}},
+                {"type": "result", "modelUsage": {"vendor/model-snap": {}}},
+            ]
+            (run_root / "stdout.log").write_text(
+                "\n".join(json.dumps(event) for event in events) + "\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(RuntimeError, "vendor/model-snap"):
+                validate_claude_backbone(run_root, "vendor/model")
+            validate_claude_backbone(
+                run_root, "vendor/model", ("vendor/model-snap",)
+            )
+
+    def test_claude_single_backbone_audit_alias_does_not_admit_other_models(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            run_root = Path(temporary)
+            events = [
+                {"type": "assistant", "message": {"model": "vendor/model-snap"}},
+                {"type": "assistant", "message": {"model": "claude-opus-4-8"}},
+            ]
+            (run_root / "stdout.log").write_text(
+                "\n".join(json.dumps(event) for event in events) + "\n",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(RuntimeError, "claude-opus-4-8"):
+                validate_claude_backbone(
+                    run_root, "vendor/model", ("vendor/model-snap",)
+                )
+
     def test_grok_single_backbone_audit_rejects_side_model(self) -> None:
         run_root, _invocation = self._invocation(
             build_grok_build, "grok-build", "/bin/grok"

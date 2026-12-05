@@ -99,12 +99,21 @@ def _exit_classification(
     return None
 
 
-def _validate_single_backbone(run_root: Path, expected_model: str) -> None:
-    """Reject a completed trace that exposes any non-experiment model."""
+def _validate_single_backbone(
+    run_root: Path,
+    expected_model: str,
+    accepted_response_models: tuple[str, ...] = (),
+) -> None:
+    """Reject a completed trace that exposes any non-experiment model.
+
+    ``accepted_response_models`` lists names a gateway reports for the same
+    configured backbone, such as a dated snapshot behind a model alias.
+    """
 
     path = run_root / "stdout.log"
     if not path.is_file():
         return
+    allowed = {expected_model, *accepted_response_models}
     unexpected: set[str] = set()
     with path.open("r", encoding="utf-8", errors="replace") as handle:
         for line in handle:
@@ -119,13 +128,13 @@ def _validate_single_backbone(run_root: Path, expected_model: str) -> None:
                 model = message.get("model")
                 if (
                     isinstance(model, str)
-                    and model not in {expected_model, "<synthetic>"}
+                    and model not in allowed | {"<synthetic>"}
                 ):
                     unexpected.add(model)
             model_usage = event.get("modelUsage")
             if isinstance(model_usage, dict):
                 for model in model_usage:
-                    if model not in {expected_model, f"{expected_model}[1m]"}:
+                    if model not in allowed | {f"{name}[1m]" for name in allowed}:
                         unexpected.add(str(model))
     if unexpected:
         raise RuntimeError(
@@ -332,11 +341,12 @@ def build_claude_code(
         trace_parser=_trace,
         exit_classifier=_exit_classification,
         run_validator=lambda run_root: _validate_single_backbone(
-            run_root, config.model.model
+            run_root, config.model.model, config.model.accepted_response_models
         ),
         execution_policy={
             "version": "single-backbone-v4",
             "model": config.model.model,
+            "accepted_response_models": list(config.model.accepted_response_models),
             "roles": list(_MODEL_ENVIRONMENT_KEYS),
             "fallback": "disabled",
             "context_window": config.model.context_window,
