@@ -35,14 +35,21 @@
 
 > **Harbor parity fork (`harbor-parity` branch).** This branch is upstream
 > [`HKUSTDial/DataSpace@6491caa`](https://github.com/HKUSTDial/DataSpace/tree/6491caa4c70cc06cacb6103ba73cefb00746abfe)
-> plus one change used for the original-side runs of the
+> plus two opt-in settings used for the original-side runs of the
 > [Harbor DataSpace adapter](https://github.com/harbor-index/adapters/pull/22)
-> parity experiment. The model gateway serves the `deepseek-v4.1-flash` alias
-> from a dated snapshot and reports the snapshot name in responses, which the
-> Claude Code single-backbone audit rejected as a different model. The new
-> optional `experiment.model.accepted_response_models` list names such
-> snapshots; any other model is still rejected. Prompts, tools, runtime,
-> and the evaluator are unchanged.
+> parity experiment. Defaults keep upstream behavior. Prompts, tools,
+> runtime, and the evaluator are unchanged.
+>
+> 1. `experiment.model.accepted_response_models`: the model gateway serves
+>    the `deepseek-v4.1-flash` alias from a dated snapshot and reports the
+>    snapshot name in responses, which the Claude Code single-backbone audit
+>    rejected as a different model. This list names such snapshots; any other
+>    model is still rejected.
+> 2. `harnesses.claude-code.max_images_per_request` (default 5): the Anthropic
+>    relay keeps only this many recent images per request. Harbor's stock
+>    Claude Code agent sends the full image history, and DeepSeek accepts up
+>    to 600 images per request, so the parity config sets 600 to make both
+>    sides send the same requests.
 >
 > Reproduce the original side of the parity run (20-task subset listed in
 > the adapter's `parity_task_ids.txt`):

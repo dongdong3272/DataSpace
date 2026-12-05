@@ -255,6 +255,39 @@ class HarnessAdapterTests(unittest.TestCase):
             },
         )
 
+    def test_claude_image_limit_is_configurable(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        task = _task(root)
+        run_root = root / "run"
+        output_root = run_root / "output"
+        output_root.mkdir(parents=True)
+        config = _config("claude-code", "/bin/claude", root)
+        harness = HarnessConfig(
+            key="claude-code",
+            executable="/bin/claude",
+            options={"max_images_per_request": 600},
+        )
+        with patch.dict(os.environ, {"TEST_GATEWAY_KEY": "test-secret"}):
+            invocation = build_claude_code(config, harness).invocation_factory(
+                task, run_root, output_root
+            )
+        max_images_index = invocation.command.index("--max-images")
+        self.assertEqual(invocation.command[max_images_index + 1], "600")
+        self.assertEqual(
+            invocation.metadata["image_history_policy"]["max_images_per_request"],
+            600,
+        )
+
+        bad = HarnessConfig(
+            key="claude-code",
+            executable="/bin/claude",
+            options={"max_images_per_request": 0},
+        )
+        with self.assertRaises(ValueError):
+            build_claude_code(config, bad)
+
     def test_claude_requires_nested_sandbox_before_running_tasks(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)

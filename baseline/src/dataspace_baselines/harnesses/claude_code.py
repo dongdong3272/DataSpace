@@ -209,6 +209,11 @@ def build_claude_code(
 ):
     _require_nested_sandbox(config)
     executable = harness.executable or f"{JAIL_HOME}/.local/bin/claude"
+    max_images = int(
+        harness.options.get("max_images_per_request", _MAX_IMAGES_PER_REQUEST)
+    )
+    if max_images <= 0:
+        raise ValueError("claude-code max_images_per_request must be positive")
     runtime_binds = configured_runtime_binds(harness)
     relay_source = BASELINE_ROOT / "src" / "dataspace_baselines" / "relays"
     runtime_binds += (
@@ -284,7 +289,7 @@ def build_claude_code(
             "--upstream-base",
             config.model.anthropic_base_url,
             "--max-images",
-            str(_MAX_IMAGES_PER_REQUEST),
+            str(max_images),
             "--event-log",
             f"{JAIL_HOME}/.claude/dataspace-relay.jsonl",
             "--",
@@ -324,7 +329,7 @@ def build_claude_code(
                 ),
                 "auto_compact_percent": _AUTO_COMPACT_PERCENT,
                 "image_history_policy": {
-                    "max_images_per_request": _MAX_IMAGES_PER_REQUEST,
+                    "max_images_per_request": max_images,
                     "retention": "most_recent",
                     "older_images": "text_placeholder",
                 },
@@ -357,7 +362,7 @@ def build_claude_code(
             ),
             "auto_compact_percent": _AUTO_COMPACT_PERCENT,
             "image_history_policy": {
-                "max_images_per_request": _MAX_IMAGES_PER_REQUEST,
+                "max_images_per_request": max_images,
                 "retention": "most_recent",
                 "older_images": "text_placeholder",
             },
